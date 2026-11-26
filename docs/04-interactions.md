@@ -310,6 +310,24 @@ interaction type → root id. Root naming:
 | Empty hand | `*Empty_Interactions_<Type>` |
 | Inline in another asset | path-based, e.g. `**<Asset>_Next_Interactions_<i>` |
 
+**UpdateItems (54) layout (observed).** Body: null bits u8, UpdateType u8 at `+1`
+(0 = Init, full list; later packets are partial updates), then a map item id → `ItemBase`.
+An `ItemBase` is 294 bytes of fixed fields and i32 offset slots, followed by its variable
+block, which starts with the item id string (offset 0). Slots counted back from the
+variable block start (−1 = absent):
+
+| Slot | Field | Encoding |
+|---|---|---|
+| −11 | `interactions` | VarInt n, n × (InteractionType u8, root id i32); type 0 = Primary |
+| −8 | `interactionVars` | VarInt n, n × (string name, root id i32) |
+| −23 | `tool` (`ItemTool`) | null bits u8, f32, specs offset i32 `+5`, i32 `+9`, variable block `+13` |
+
+Tool specs: VarInt n, n × (null bits u8, power f32, quality i32, gather type string if
+bit 1). Specs marked incorrect in the assets arrive with power 0.001. Block gather types
+(`Rocks`, `Woods`, …) come from `UpdateBlockTypes`, so tool power per block needs no
+asset files. The fixed size and slot numbers belong to one build: a game update that
+adds `ItemBase` fields moves them.
+
 **Id stability.** Ids are assigned at server asset load: stable for the server's
 lifetime, different after a restart. Use only the tables from the current join.
 
