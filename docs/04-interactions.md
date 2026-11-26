@@ -403,6 +403,27 @@ Breaking rules:
   block), the server retargets the chain to the base cell; the echoed
   `data.block_position` then differs from the one sent.
 
+Damage and durability (`BlockHarvestUtils`):
+
+- Damage = tool spec power for the block's gather type. A spec with power 0
+  deals nothing unless the block is soft: soft blocks always take damage 1 and
+  cost no durability.
+- A broken tool (durability 0) keeps `1 - BrokenPenalties.Tool` of its power and
+  loses no further durability.
+- Durability loss per swing: the first `DurabilityLossBlockTypes` entry whose
+  block types or block sets contain the target block, else the item's
+  `DurabilityLossOnHit`. A tool without a `BreakShape` pays once per swing,
+  using the target block's type.
+- `BreakShapeDurabilityMode`: `PerSwing` (default) or `PerBlock`. With
+  `PerBlock`, every block the shape damages costs durability separately.
+- Block health regenerates over time; a block placed by a player is fragile for
+  `WorldConfig.BlockPlacementFragilityTimer` and breaks on the next damaging hit.
+- Explosions damage blocks with the explosion config's own `ItemTool` specs; a
+  gather type missing from those specs is not damaged.
+- Repair (`ItemRepair` page from a repair kit) restores full durability but
+  lowers the stack's max durability by `item max × RepairPenalty × repaired
+  fraction` (minimum 10).
+
 ## Placing a block
 
 Held block item's **Secondary** chain (`interaction_type` 1):
