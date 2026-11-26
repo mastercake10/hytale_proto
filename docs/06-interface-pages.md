@@ -113,6 +113,28 @@ columns: Offset | Field Name | Field Type | Notes
 2 | `data`    | `VarString` | JSON; present only when bit0 is set
 ```
 
+### Example: item repair page (observed)
+
+A repair kit's **Secondary** chain (`interaction_type` 1, one entry: the
+kit's secondary root, state 0) makes the server send a [[CustomPage]] whose
+key contains `ItemRepairPage`. Its commands list every damaged repairable item
+in the player's armor, hotbar, utility, storage and backpack, sorted by
+durability ratio, as `#ElementList[i] #Icon.ItemId` (`{"0": "<item id>"}`)
+and `#ElementList[i] #Durability.Text` (`{"0": "N%"}`).
+
+Client sequence observed:
+
+1. On page arrival: Acknowledge (`00 00`).
+2. Choice: Data (`01 01` + VarString `{"Index":"<i>","ShiftHeld":false}`;
+   `Index` is a string holding the element number).
+3. Server: [[ServerMessage]] `server.general.repair.<outcome>`
+   (`successful` on success), [[SetPage]] `00 00` (page closed), inventory
+   update (kit consumed, item durability = new max).
+4. Client: Acknowledge (`00 00`) then Dismiss (`00 02`).
+
+The repair works without any window open and without the real client
+(page events sent by a headless session are accepted).
+
 ## DismissServersidePage (527)
 
 Client request to close the active server-side page.
