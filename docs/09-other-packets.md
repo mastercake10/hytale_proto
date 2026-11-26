@@ -93,6 +93,13 @@ Values arrive in `EntityUpdates` (161) as component `EntityStats` (8):
 
 One stat can carry several updates in one packet; they apply in order.
 
+**Initial values.** When an entity becomes visible to a viewer, the server
+sends one `Init` (op 0) per stat. A player's own view of itself gets every stat
+type; other viewers get only the stat types marked shared (for players, 7 of
+13). The player's own Init is part of its spawn record in `EntityUpdates`. That
+record also carries inventory and equipment, so the `EntityStats` component can
+start about 20 KB after the entity id. Later updates are deltas (`Add`, `Set`, …).
+
 ## DamageInfo (112)
 
 Sent to a player that took damage from an entity (hit-direction indicator).
