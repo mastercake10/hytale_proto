@@ -438,6 +438,15 @@ Held block item's **Secondary** chain (`interaction_type` 1):
   Reach is checked.
 - The chain must finish (`state 0` on the item's root). An unfinished placement
   chain silently blocks all later `Secondary` interactions (no cancel sent).
+- The server does **not** require a solid support block. `PlaceBlockInteraction`
+  checks only: target chunk section loaded, held item present, reach
+  (`canPlayerInteractWithBlock`), the block's hitbox cells empty
+  (`BlockOperations.testPlaceBlock`), and, for drag placement, the gesture
+  tracker (coplanar/adjacent to earlier cells of the same drag). Observed: a
+  placement whose `data.block_position` named an air cell (face Up) was
+  accepted and the block stayed after a rejoin with all six neighbours air.
+  In the same session, block-break swings sent right afterwards were refused
+  (no progress) until the player rejoined.
 
 ## Opening a container
 
