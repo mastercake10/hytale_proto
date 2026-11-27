@@ -100,6 +100,12 @@ type; other viewers get only the stat types marked shared (for players, 7 of
 record also carries inventory and equipment, so the `EntityStats` component can
 start about 20 KB after the entity id. Later updates are deltas (`Add`, `Set`, …).
 
+**Observed: drowning.** With the head under water, the player's `Oxygen`
+(max 100) drops about 6 per second. When it reaches about -2, `Health` drops
+10 per second (max 100). Back in air, `Oxygen` refills at about 25 per second.
+In the same session, `Health` stayed at 20 for minutes with no regeneration
+updates.
+
 ## DamageInfo (112)
 
 Sent to a player that took damage from an entity (hit-direction indicator).
