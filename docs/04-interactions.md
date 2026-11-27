@@ -422,7 +422,10 @@ Damage and durability (`BlockHarvestUtils`):
   gather type missing from those specs is not damaged.
 - Repair (`ItemRepair` page from a repair kit) restores full durability but
   lowers the stack's max durability by `item max × RepairPenalty × repaired
-  fraction` (minimum 10).
+  fraction` (minimum 10). If the current durability is already ≥ that new
+  max, the server answers `server.general.repair.penaltyTooBig`, closes the
+  page and keeps the kit (e.g. a broken 1000-base tool whose max fell to
+  ≤ 100 can no longer take a 0.1-penalty kit; a 0-penalty kit still works).
 
 ## Placing a block
 
