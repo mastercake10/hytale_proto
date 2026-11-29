@@ -123,6 +123,50 @@ columns: Offset | Field Name | Field Type | Notes
 17 | `delta`    | `f32` |
 ```
 
+## Fluids
+
+Fluids (water, lava, tar, slime, poison, fire) are a separate per-section
+layer, not block ids. A cell can hold a block id 0 and a fluid at the same
+time. Like [[SetChunk]], the section packets arrive on the chunk stream.
+
+### SetFluids (136)
+
+zstd-compressed. One per section, also for sections with no fluid.
+
+```packet
+bound: client
+summary: Fluid layer of one 32x32x32 section
+columns: Offset | Field Name | Field Type | Notes
+0  | Null bits | `u8`  | bit0 `data`
+1  | `x`       | `i32` | section x
+5  | `y`       | `i32` | section y
+9  | `z`       | `i32` | section z
+13 | `data`    | VarInt length + bytes | if bit0
+```
+
+`data` = palette type `u8` + palette body (same formats as the [[SetChunk]]
+block palette; values are fluid ids, 0 = none) + `hasLevels` `u8` + 16384 level
+bytes if set. Levels are nibbles: even cell index in the low 4 bits, odd index
+in the high 4 bits.
+
+### ServerSetFluid (142)
+
+17 bytes: world `x`, `y`, `z` `i32`, `fluidId` `i32` @12, `level` `i8` @16.
+
+### ServerSetFluids (143)
+
+Section `x`, `y`, `z` `i32`, VarInt count @12, then count × 7 bytes:
+`index` `i16` (section index), `fluidId` `i32`, `level` `i8`.
+
+### UpdateFluids (83)
+
+Sent at join, zstd-compressed. `nullBits` `u8`, `updateType` `u8` @1, `maxId`
+`i32` @2, VarInt count @6, then count × (`i32` id + Fluid struct). The Fluid
+struct has a 47-byte fixed block; the `Id` string offset slot is at +23 and
+`Id` is the first variable field. Observed ids (one build): 2 `Water_Source`,
+8 `Lava_Source`, 11 `Water`, 14 `Lava`, 15 `Water_Finite`, plus Tar, Slime,
+Poison and Fire variants.
+
 ## Block type ids
 
 Block ids in sections and block updates index the block-type list sent at join
