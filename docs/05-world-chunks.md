@@ -151,18 +151,48 @@ in the high 4 bits.
 
 ### ServerSetFluid (142)
 
-17 bytes: world `x`, `y`, `z` `i32`, `fluidId` `i32` @12, `level` `i8` @16.
+Fixed size 17 bytes, uncompressed.
+
+```packet
+bound: client
+summary: Set the fluid of one cell
+columns: Offset | Field Name | Field Type | Notes
+0  | `x`       | `i32` | world x
+4  | `y`       | `i32` | world y
+8  | `z`       | `i32` | world z
+12 | `fluidId` | `i32` | 0 = none
+16 | `level`   | `i8`  |
+```
 
 ### ServerSetFluids (143)
 
-Section `x`, `y`, `z` `i32`, VarInt count @12, then count × 7 bytes:
-`index` `i16` (section index), `fluidId` `i32`, `level` `i8`.
+Uncompressed.
+
+```packet
+bound: client
+summary: Set the fluid of several cells in one section
+columns: Offset | Field Name | Field Type | Notes
+0  | `x`    | `i32` | section x
+4  | `y`    | `i32` | section y
+8  | `z`    | `i32` | section z
+12 | `cmds` | VarInt count + count × 7 bytes | `index` `i16` (section index), `fluidId` `i32`, `level` `i8`
+```
 
 ### UpdateFluids (83)
 
-Sent at join, zstd-compressed. `nullBits` `u8`, `updateType` `u8` @1, `maxId`
-`i32` @2, VarInt count @6, then count × (`i32` id + Fluid struct). The Fluid
-struct has a 47-byte fixed block; the `Id` string offset slot is at +23 and
+Sent at join, zstd-compressed.
+
+```packet
+bound: client
+summary: Fluid type table
+columns: Offset | Field Name | Field Type | Notes
+0 | Null bits    | `u8`  | bit0 `fluids`
+1 | `updateType` | `u8`  |
+2 | `maxId`      | `i32` |
+6 | `fluids`     | VarInt count + entries | `i32` id + Fluid struct each
+```
+
+The Fluid struct has a 47-byte fixed block; the `Id` string offset slot is at +23 and
 `Id` is the first variable field. Observed ids (one build): 2 `Water_Source`,
 8 `Lava_Source`, 11 `Water`, 14 `Lava`, 15 `Water_Finite`, plus Tar, Slime,
 Poison and Fire variants.
