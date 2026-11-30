@@ -234,3 +234,28 @@ or the page lifetime is `CantClose`.
 
 At most one server page is active. A new [[SetPage]] / [[CustomPage]] replaces
 it.
+
+
+## Teleporter settings page (observed)
+
+Opening a teleporter pad (Use) sends a `CustomPage` with key
+`com.hypixel.hytale.builtin.adventure.teleporter.page.TeleporterSettingsPage`:
+`Append Pages/Teleporter.ui`, then `Set` commands:
+
+| Selector | Data |
+|---|---|
+| `#WarpDropdown.Entries` | `{"0": [{"Label": <text or {"MessageId": ...}>, "Value": "<warp id>"}, ...]}`; first entry is "no warp" with value `""` |
+| `#WarpDropdown.Value` | current destination warp id |
+| `#NewWarp.PlaceholderText` | generated name suggestion (`{"MessageId": "wordlists.runes.<word>"}`) |
+| `#NewWarp.Value` | the pad's own warp name |
+
+Entry values are warp ids (the warp name lower-cased), not list indices; the
+label keeps the original case. The Save button binding is
+`{"@NewWarp": "#NewWarp.Value", "@Warp": "#WarpDropdown.Value"}`, so the
+client's Data event carries the chosen destination as its warp id string.
+Warp ids are server-wide (one map, no owner prefix; the warp stores its
+creator separately).
+
+Observed: on the live server the dropdown listed only some of the server's
+warps (warps the player had travelled through); the reference server source
+lists every warp of the current world.
