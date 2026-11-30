@@ -100,6 +100,87 @@ columns: Offset | Field Name | Field Type | Notes
 15 | Variable block  | bytes | Offsets relative to byte 15, `-1` absent
 ```
 
+`is_initial=0, clear=0` on an open page updates it in place: the server can
+replace parts of it (e.g. `Clear #ElementList` followed by new rows) without
+rebuilding the page. The text field keeps focus and its contents. The client
+answers these updates with an Acknowledge ([[CustomPageEvent]] type 0), the
+same as for initial pages.
+
+`commands` and `event_bindings` take their UI documents and selectors from
+[UI documents](#ui-documents) and [Selectors and values](#selectors-and-values).
+
+## CustomHud (217)
+
+HUD overlay, zstd-compressed, server to client. A HUD is identified by
+`hudId`; the server removes it by sending `clear=true` with no commands.
+HUDs take no client acknowledgement and have no event bindings.
+
+```packet
+bound: client
+summary: Server-authored HUD overlay update or removal
+columns: Offset | Field Name | Field Type | Notes
+0  | Null bits | `u8`  | bit0 `commands`
+1  | `zOrder`  | `i32` | Little-endian; stacking order
+5  | `clear`   | `u8`  | `bool`; `true` removes the HUD (send with no commands)
+6  | `hudId`   | `i32` offset | VarString, always present
+10 | `commands`| `i32` offset | `VarInt` count + [CustomUICommand](#customuicommand); `-1` when absent
+14 | Variable block | bytes | Offsets relative to byte 14
+```
+
+## CustomUICommand
+
+One entry of a [[CustomPage]] or [[CustomHud]] `commands` list. Commands
+append documents, set properties, clear containers and so on, addressed by
+[selectors](#selectors-and-values).
+
+## UI documents
+
+Append commands name documents by path relative to `Common/UI/Custom/`, for
+example `Pages/ItemRepairPage.ui`, `Pages/Fields/TextRow.ui` or
+`Common/TextButton.ui`. The client ships these files in its asset archive
+under `Common/UI/Custom/` (166 `.ui` files). `Common/Common.ui` holds shared
+templates such as `@Container`, `@DecoratedContainer`, `@HeaderSearch`,
+`@TextField`, `@NumberField` and `@TextButton`.
+
+Path documents may import `Common.ui` relatively:
+
+```
+$C = "../Common.ui";
+```
+
+Inline documents (AppendInline) that do the same fail. Observed: an AppendInline
+document importing `$C = "../Common.ui"` makes the client report
+`Failed to parse or resolve document for Custom UI AppendInline command. Selector:`
+and disconnect. The server only sends inline documents with plain elements,
+for example its spectator HUD:
+
+```
+Group { Anchor: (...); LayoutMode: Left; Label { Text: ...; Style: (...); } }
+```
+
+## Selectors and values
+
+Selectors that work:
+
+- `#Id`: element with that id
+- `#A #B`: descendant chain
+- `#List[i]`: child index
+- index on an id'd container's children, even when the child has no id. After
+  inserting two row documents before `#ElementList` inside `#Content`,
+  `#Content[1] #Input` addresses the first row's input.
+
+Property set path is `selector.Property`, for example `.Text`, `.TextSpans`,
+`.ItemId`, `.Value` or `.Visible`.
+
+Events:
+
+- A ValueChanged binding (type 5) on a text field fires on every keystroke.
+- Binding data values of the form `"@Key": "#Sel.Value"` are replaced by the
+  element's current value when the event fires. They also work on click
+  bindings, where the click then carries the field value.
+- Text field values arrive as JSON strings; NumberField values as JSON numbers.
+- Activating events also carry `"ShiftHeld": false|true`.
+
 ## CustomPageEvent (219)
 
 Client reply to a [[CustomPage]].
