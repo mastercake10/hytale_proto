@@ -130,6 +130,22 @@ The server closes a block window ([[CloseWindow]]) when, on a position update or
 teleport, the player is more than 7.0 blocks from the block, or the block no
 longer has the same item type.
 
+Observed timing and ordering:
+
+- The window for an open request normally arrives 0.1–0.4 s after the request.
+  An open the server rejects is answered ~5 s later by `CancelInteractionChain`
+  (291) for that chain instead. Each open gets exactly one of the two.
+- After a long session with thousands of opens (some rejected), window latency
+  grew to 2–6 s; a reconnect restored ~0.2 s. A late window looks like any other
+  `OpenWindow` (no block position), so it can only be matched to its request by
+  order.
+- `MoveItemStack` moves into or out of a window followed at once by
+  [[CloseWindow]] produce no [[UpdateWindow]]: the update would go out on the
+  next inventory tick, after the window is gone. Only `UpdatePlayerInventory`
+  reports the result.
+- A client that receives ~2000 `OpenWindow` packets it did not request (closed
+  only from the server's side) becomes slow; it recovers after a reconnect.
+
 `WindowType`: 0 Container, 1 PocketCrafting, 2 BasicCrafting, 3 DiagramCrafting,
 4 StructuralCrafting, 5 Processing, 6 Memories, 7 AbilityBench.
 
