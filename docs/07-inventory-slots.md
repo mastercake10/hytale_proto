@@ -87,6 +87,33 @@ previous `active_hotbar_slot`.
 mismatch cancels the chain, and the server may send a corrective
 `SetActiveSlot`.
 
+## InventoryAction (179)
+
+Bulk inventory buttons. Fixed size 6 bytes, uncompressed.
+
+```packet
+bound: server
+summary: Bulk move/sort action on a section or an open window
+columns: Offset | Field Name | Field Type | Notes
+0 | `inventorySectionId` | `i32` | window id of an open container, or a section id (see below)
+4 | `inventoryActionType` | `u8` | 0 TakeAll, 1 PutAll, 2 QuickStack, 3 Sort
+5 | `actionData` | `u8` | observed 0
+```
+
+Server behaviour (from the handler):
+
+| Type | Effect |
+|------|--------|
+| TakeAll | every stack of the window's container moves into the player's inventory (Processing windows: only the output container) |
+| PutAll | every stack of the player's **Storage** section moves into the window (hotbar stays) |
+| QuickStack | stacks from hotbar + storage that are stackable with something already in the window move into it |
+| Sort | the window's container is compacted (partial stacks of the same item are merged up to the max stack) and ordered by item type. Section id `0` sorts the player's Storage, `-9` the backpack |
+
+Observed: each action is answered with `UpdateWindow` (201) and, when the
+player's side changed, `UpdatePlayerInventory` (170). An action that moves
+nothing gets no reply. One packet replaces one `SendWindowAction` move per
+stack.
+
 ## Container windows
 
 Container contents (chests, benches, backpacks) are never in chunk or block
