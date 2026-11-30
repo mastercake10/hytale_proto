@@ -270,7 +270,10 @@ columns: Offset | Field Name | Field Type | Notes
 
 Entity records in `EntityUpdates` (161) carry only the network id; no
 component holds the player's UUID. The `Nameplate` component (type 0) holds the
-displayed name as `text`. UUID and username appear together only in
+displayed name as `text`; its wire body is a single `VarString` (no null bits).
+It is sent with the spawn record, i.e. when the entity comes into view, not with
+later movement updates (observed: the player's own record carries its username).
+UUID and username appear together only in
 [[AddToServerPlayerList]] entries. World map player markers
 (`PlayerMarkerComponent`) carry `playerId` (UUID) when the server shows
 players on the map. Matching a player entity to its UUID therefore goes
