@@ -127,6 +127,13 @@ columns: Offset | Field Name | Field Type | Notes
 14 | Variable block | bytes | Offsets relative to byte 14
 ```
 
+The server still uses `CustomHud` for its own HUDs (e.g. `SpectatingHud`,
+`hudId` `Spectating`). A proxy-injected `CustomHud` was accepted by the live
+client without error but not drawn, even as a byte copy of that spectator HUD.
+`UpdateServersideHud` (209, `ServersideUICommand` list) is the planned
+replacement but is disabled unless the server sets the system property
+`hytale.serverside_ui_preview`.
+
 ## CustomUICommand
 
 One entry of a [[CustomPage]] or [[CustomHud]] `commands` list. Commands
