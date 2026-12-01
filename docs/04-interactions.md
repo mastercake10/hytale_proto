@@ -227,9 +227,13 @@ default 1.75 blocks) after a pickup delay (default 0.5 s).
 
 ## Queueing and timeouts
 
-- Chains are processed from a per-player queue. An initial chain that rules or a
-  cooldown prevent from starting stays queued; while it is at the head, later
-  initial chains of that player are not started.
+- The chain updates of each [[SyncInteractionChains]] go into one per-player
+  FIFO queue (max 1000; initial chains beyond that are cancelled). An initial
+  chain that rules or a cooldown prevent from starting stays queued; while it
+  is at the head, later initial chains of that player are not started.
+- A queued chain starts in the same tick the chain blocking it ends on the
+  server. A chain the server has finished no longer blocks, even while the
+  client is still running it, so the next attack can be sent ahead.
 - Cooldown: keyed by the root's id (or the cooldown's `Id`, shared between
   roots). Without a cooldown on the root or its game-mode settings, `Primary`,
   `Secondary`, `Use`, `Ability1-4`, `Pick`, `SwapFrom/To` etc. use **0.35 s**;
@@ -245,8 +249,10 @@ default 1.75 blocks) after a pickup delay (default 0.5 s).
   - a queued chain waits longer than that;
   - an operation waits for client data longer than that;
   - client and server disagree on the chain being finished for longer than that.
-- A chain the client never finishes stays active and blocks later chains of the
-  same kind until it times out or the player reconnects.
+- A chain that neither side considers finished has no timeout and blocks later
+  chains of the same kind until the player reconnects. The queue-wait timer
+  resets only when an update is consumed, so after the first timeout every
+  following blocked head is cancelled within a tick.
 
 ## Interaction assets
 
@@ -511,6 +517,9 @@ view: out of view range, despawned, or dead. A dead NPC stays (corpse, death
 animation) until its role's `DeathAnimationTime` has passed
 (`DeferredCorpseRemoval`), then it is removed. An entity that comes back into
 view reuses its network id.
+
+A target with a death component counts as invulnerable: the select step yields
+no hit fork and the damage entry fails.
 
 ## Teleporter blocks
 
