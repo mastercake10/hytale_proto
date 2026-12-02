@@ -237,3 +237,15 @@ Variable block at byte 34; offsets relative to it.
   `1 - BrokenPenalties.Tool` from the gameplay config (default config `0.75`,
   so 25 % power). It loses no further durability.
 - Creative mode applies no durability loss and no broken penalty.
+
+## Ordering (server)
+
+Every inventory packet handler (`DropItemStack`, `MoveItemStack`,
+`SmartMoveItemStack`, `InventoryAction`, `SetActiveSlot`, creative packets)
+queues its work with `world.execute(...)` on the world thread (FIFO). A
+player's inventory packets are applied in arrival order and never overlap with
+each other or with other players' inventory and container actions in that
+world. Each action reads the slot at that moment: a drop followed by a move of
+the same slot moves only what is left, and a move of more than the slot holds
+fails. Exception: a move involving the active hotbar slot with a non-stackable
+item is deferred into a `SwapFrom` interaction chain and applied later.
