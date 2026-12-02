@@ -242,6 +242,12 @@ or the page lifetime is `CantClose`.
 At most one server page is active. A new [[SetPage]] / [[CustomPage]] replaces
 it.
 
+Page events are not checked against the block that opened the page: a page
+opened by a block interaction (e.g. the bed's respawn-point naming page) can
+still be submitted from any distance; only the page's own handler validates
+(the bed page re-checks the owner and the name, 1–32 characters). Block
+windows, by contrast, are closed beyond 7 blocks ([[CloseWindow]]).
+
 
 ## Teleporter settings page (observed)
 
