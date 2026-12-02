@@ -115,22 +115,3 @@ bit2 look), `Position` at 1, body `Direction` at 25, look `Direction` at 37.
 `SetPaused` is honoured only on a singleplayer server with exactly one player
 in the world. When the world's pause state changes, the server broadcasts
 `ServerSetPaused` to all players in it.
-
-## Observed: server-side freecam command
-
-Observed on a live server whose `/freecam` command is not in the vanilla sources (plugin):
-
-- **On:** server sends `UpdateMovementSettings` (259 bytes), `SetNoClip` (121) with byte `01`,
-  `SetMovementStates` (102) `0101`, and a chat `ServerMessage`. No `ClientTeleport`.
-- **While on:** the client keeps sending `ClientMovement` (108) with `absolutePosition` = the
-  camera position (flying, no-clip), roughly every 0.25 s while it moves. The server does not
-  correct these positions.
-- **Off:** server sends `UpdateMovementSettings`, `SetNoClip` `00`, `SetMovementStates` `0100`,
-  then a `ClientTeleport` (absolute, resetVelocity) back to the position where freecam started,
-  then a chat message. The client acks it in its next movement packet as usual.
-
-- An injected absolute `ClientMovement` ~450 blocks away during freecam was not corrected (no
-  `ClientTeleport`), but no chunk data was streamed for the new area (none during normal freecam
-  flight either), and after a disconnect/rejoin the player spawned at the freecam start point.
-  The camera positions are therefore not persisted as the player's real position; ending freecam
-  only on the client (noclip off locally) leaves the player in unloaded terrain.
