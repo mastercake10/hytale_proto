@@ -129,5 +129,8 @@ Observed on a live server whose `/freecam` command is not in the vanilla sources
   then a `ClientTeleport` (absolute, resetVelocity) back to the position where freecam started,
   then a chat message. The client acks it in its next movement packet as usual.
 
-So the camera path is accepted as the player's position during freecam; only the final
-teleport on "off" returns the player.
+- An injected absolute `ClientMovement` ~450 blocks away during freecam was not corrected (no
+  `ClientTeleport`), but no chunk data was streamed for the new area (none during normal freecam
+  flight either), and after a disconnect/rejoin the player spawned at the freecam start point.
+  The camera positions are therefore not persisted as the player's real position; ending freecam
+  only on the client (noclip off locally) leaves the player in unloaded terrain.
