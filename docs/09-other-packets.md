@@ -44,9 +44,16 @@ Client side of the setup stage (after authentication):
 5. Client sends `SetupFinalize` (33, empty). Before `RequestAssets` it is a
    protocol error.
 
-Every setup stage and the play stage have server-side timeouts; in play, a
-client that sends nothing is disconnected, so `Pong` replies (one per
-`PongType`) keep an otherwise idle connection alive.
+Every setup stage and the play stage have server-side timeouts; in play
+(60 s multiplayer, 120 s singleplayer) a client that sends nothing is
+disconnected, so `Pong` replies keep an otherwise idle connection alive.
+
+Each `PongType` has its own queue of outstanding `Ping` ids, so the client
+answers every `Ping` with one `Pong` per type, echoing `id` and `time`. A
+`Pong` with the wrong size (e.g. the 28-byte `Ping` body echoed back), an
+invalid `type`, or an id that is not next in that type's queue closes the
+connection (observed: QUIC close `0xA` `PROTOCOL_VIOLATION`, no
+`ServerDisconnect`).
 
 Server join sequence:
 
