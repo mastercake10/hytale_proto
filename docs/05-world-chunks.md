@@ -222,3 +222,13 @@ State variants have their own id, a name like
 Breaking: the item asset's `BlockType.Gathering.Breaking.GatherType`
 (`Rocks`, `Woods`, `Soils`, ...) selects which `Tool.Specs[].Power` of a tool
 applies.
+
+## Block components
+
+Server-side block components are stored with the chunk but are not part of
+[[SetChunk]], which carries only block ids, rotation/filler data and light. A
+component reaches clients only if it registers a chunk-load packet system
+(`ChunkStore.LoadPacketDataQuerySystem`), which sends its own packet when the
+chunk loads (e.g. `MusicEmitterBlock` → `SetBlockMusicEmitter`). Bed ownership
+(`RespawnBlock.OwnerUUID`) does not: no packet tells a client who owns a bed;
+using someone else's bed only returns `server.customUI.respawnPointClaimed`.
