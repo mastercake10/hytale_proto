@@ -9,9 +9,8 @@ packet, not as [[ChatMessage]].
 bound: client
 summary: Formatted server chat/system message
 columns: Offset | Field Name | Field Type | Notes
-0 | Null bits      | `u8` | bit0 `message`
-1 | `type`         | `u8` | `ChatType`: `0` = Chat
-2 | Variable block | bytes | One [FormattedMessage](#formattedmessage)
+0 | `type`         | `u8` | `ChatType`: `0` = Chat
+1 | `message`      | bytes | One [FormattedMessage](#formattedmessage); always present (no null bits)
 ```
 
 ## FormattedMessage
@@ -133,6 +132,56 @@ client without error but not drawn, even as a byte copy of that spectator HUD.
 `UpdateServersideHud` (209, `ServersideUICommand` list) is the planned
 replacement but is disabled unless the server sets the system property
 `hytale.serverside_ui_preview`.
+
+The server-side UI packets of that preview (`kind` is `UISurfaceKind`: `0`
+Page, `1` Hud):
+
+### ExecuteServersideUICommand (207)
+
+```packet
+bound: server
+summary: Client runs a command of a server-side page/HUD
+columns: Offset | Field Name | Field Type | Notes
+0  | Null bits    | `u8`  | bit0 `param`
+1  | `kind`       | `u8`  | `UISurfaceKind`
+2  | `id`         | `i32` offset | `VarString`, max 128
+6  | `commandId`  | `i32` offset | `VarString`, max 128
+10 | `param`      | `i32` offset | `VarInt` type id + `UIDataValue`; `-1` when absent
+14 | Variable block | bytes | Offsets relative to byte 14
+```
+
+### NotifyServersideUIPropertyChanged (206)
+
+```packet
+bound: server
+summary: Client reports a changed property of a server-side page/HUD
+columns: Offset | Field Name | Field Type | Notes
+0  | Null bits      | `u8`  | bit0 `newValue`
+1  | `kind`         | `u8`  | `UISurfaceKind`
+2  | `id`           | `i32` offset | `VarString`, max 128
+6  | `propertyName` | `i32` offset | `VarString`, max 128
+10 | `context`      | `i32` offset | `VarString`, max 128
+14 | `newValue`     | `i32` offset | `VarInt` type id + `UIDataValue`; `-1` when absent
+18 | Variable block | bytes | Offsets relative to byte 18
+```
+
+### RegisterServersideGlobalResources (237)
+
+```packet
+bound: client
+summary: Register global resource files for server-side UI
+columns: Offset | Field Name | Field Type | Notes
+0 | `filePaths` | `VarString[]` | `VarInt` count (max 256) + strings
+```
+
+### UnregisterServersideGlobalResources (265)
+
+```packet
+bound: client
+summary: Unregister global resource files of server-side UI
+columns: Offset | Field Name | Field Type | Notes
+0 | `filePaths` | `VarString[]` | Same body as [[RegisterServersideGlobalResources]]
+```
 
 ## CustomUICommand
 

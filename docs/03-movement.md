@@ -2,7 +2,7 @@
 
 ## ClientMovement (108)
 
-Sent continuously by the client. Fixed size 117 bytes, no variable block.
+Sent continuously by the client. Fixed size 119 bytes, no variable block.
 Absent optional fields are zero-filled.
 
 ```packet
@@ -11,16 +11,16 @@ summary: Position, velocity, movement states, ack
 columns: Offset | Field Name | Field Type | Null bit | Notes
 0   | Null bits               | `u8`                |               |
 1   | Null bits 2             | `u8`                |               |
-2   | `movement_states`       | `MovementStates`    | byte 0, bit 0 | 4 bytes
-6   | `relative_position`     | `HalfFloatPosition` | byte 0, bit 1 | Delta, 3 × `i16` / 10000 blocks
-12  | `absolute_position`     | `Position`          | byte 0, bit 2 |
-36  | `body_orientation`      | `Direction`         | byte 0, bit 3 |
-48  | `look_orientation`      | `Direction`         | byte 0, bit 4 |
-60  | `teleport_ack`          | `u8`                | byte 0, bit 5 | Teleport id
-61  | `wish_movement`         | `Position`          | byte 0, bit 6 |
-85  | `velocity`              | `Vector3d`          | byte 0, bit 7 |
-109 | `mounted_to`            | `i32`               |               | Always present; 0 = not mounted
-113 | `rider_movement_states` | `MovementStates`    | byte 1, bit 0 | 4 bytes
+2   | `movement_states`       | `MovementStates`    | byte 0, bit 0 | 5 bytes
+7   | `relative_position`     | `HalfFloatPosition` | byte 0, bit 1 | Delta, 3 × `i16` / 10000 blocks
+13  | `absolute_position`     | `Position`          | byte 0, bit 2 |
+37  | `body_orientation`      | `Direction`         | byte 0, bit 3 |
+49  | `look_orientation`      | `Direction`         | byte 0, bit 4 |
+61  | `teleport_ack`          | `u8`                | byte 0, bit 5 | Teleport id
+62  | `wish_movement`         | `Position`          | byte 0, bit 6 |
+86  | `velocity`              | `Vector3d`          | byte 0, bit 7 |
+110 | `mounted_to`            | `i32`               |               | Always present; 0 = not mounted
+114 | `rider_movement_states` | `MovementStates`    | byte 1, bit 0 | 5 bytes
 ```
 
 Server handling:
@@ -39,14 +39,15 @@ Server handling:
   last received states stay in effect. A zero `relative_position` still
   queues a (null) relative move when `movement_states` is present.
 
-### MovementStates (4 bytes)
+### MovementStates (5 bytes)
 
 | Byte | Bits (1, 2, 4, 8, 16, 32, 64, 128) |
 |------|-------------------------------------|
 | 0 | idle, horizontalIdle, jumping, flying, walking, running, sprinting, crouching |
 | 1 | forcedCrouching, falling, fallingFar, climbing, inFluid, swimming, swimJumping, onGround |
-| 2 | mantling, sliding, mounting, rolling, sitting, gliding, sleeping, (unused) |
-| 3 | extraJumpsUsed (`u8`) |
+| 2 | mantling, sliding, mounting, rolling, sitting, gliding, sleeping, passenger |
+| 3 | turningLeft, turningRight, (unused × 6) |
+| 4 | extraJumpsUsed (`u8`) |
 
 Server-side effects of `crouching` (also `sliding`; bounding box also
 `forcedCrouching`): the model's crouch bounding box is used and the eye height
@@ -67,7 +68,7 @@ columns: Offset | Field Name | Field Type | Notes
 1  | `ignored_transform_fields`  | `i16`            | Bitmask, see below
 3  | `relative_transform_fields` | `i16`            | Bitmask; server sends 0
 5  | `model_transform`           | `ModelTransform` | 49 bytes
-54 | `reset_velocity`            | `bool`
+54 | Flags                       | `u8`             | bit0 `reset_velocity`, bit1 `is_mounted_teleport`
 ```
 
 `ModelTransform` (49 bytes): `u8` null bits (bit0 position, bit1 body,

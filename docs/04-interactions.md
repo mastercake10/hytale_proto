@@ -11,12 +11,12 @@ summary: Interaction chain state updates
 
 ## Chain update
 
-Fixed header of 60 bytes, then the variable block. The seven offset slots
-(bytes 32–59) are relative to byte 60; `-1` = absent.
+Fixed header of 65 bytes, then the variable block. The eight offset slots
+(bytes 33–64) are relative to byte 65; `-1` = absent.
 
 | Offset | Field Name                  | Field Type | Notes                                       |
 |-------:|-----------------------------|------------|---------------------------------------------|
-|      0 | Null bits                   | `u8`       | bits 0–6 = the seven optional fields below  |
+|      0 | Null bits                   | `u8`       | bits 0–7 = the eight optional fields below  |
 |      1 | `active_hotbar_slot`        | `i32`      |                                             |
 |      5 | `active_utility_slot`       | `i32`      |                                             |
 |      9 | `active_tools_slot`         | `i32`      |                                             |
@@ -27,13 +27,15 @@ Fixed header of 60 bytes, then the variable block. The seven offset slots
 |     23 | `chain_id`                  | `i32`      | See [Chain IDs](#chain-ids)                 |
 |     27 | `state`                     | `u8`       | See [States](#states)                       |
 |     28 | `operation_base_index`      | `i32`      |                                             |
-|     32 | `item_in_hand_id` offset    | `i32`      | null bit 0                                  |
-|     36 | `utility_item_id` offset    | `i32`      | null bit 1                                  |
-|     40 | `tools_item_id` offset      | `i32`      | null bit 2                                  |
-|     44 | `forked_id` offset          | `i32`      | null bit 3                                  |
-|     48 | `data` offset               | `i32`      | null bit 4                                  |
-|     52 | `new_forks` offset          | `i32`      | null bit 5                                  |
-|     56 | `interaction_data` offset   | `i32`      | null bit 6                                  |
+|     32 | `input_action_trigger`      | `u8`       | 0 Started, 1 Completed, 2 Canceled          |
+|     33 | `item_in_hand_id` offset    | `i32`      | null bit 0                                  |
+|     37 | `utility_item_id` offset    | `i32`      | null bit 1                                  |
+|     41 | `tools_item_id` offset      | `i32`      | null bit 2                                  |
+|     45 | `forked_id` offset          | `i32`      | null bit 3                                  |
+|     49 | `data` offset               | `i32`      | null bit 4                                  |
+|     53 | `new_forks` offset          | `i32`      | null bit 5                                  |
+|     57 | `interaction_data` offset   | `i32`      | null bit 6                                  |
+|     61 | `input_action_id` offset    | `i32`      | null bit 7                                  |
 
 ## Variable fields
 
@@ -44,9 +46,13 @@ Fixed header of 60 bytes, then the variable block. The seven offset slots
 | `data`                                                | [InteractionChainData](#interactionchaindata)                                                                             |
 | `new_forks`                                           | `VarInt` count + that many chain updates                                                                                  |
 | `interaction_data`                                    | `VarInt` count, presence bitfield of `ceil(count / 8)` bytes, then one [InteractionSyncData](#interactionsyncdata) per set bit |
+| `input_action_id`                                     | `VarString`, max 128                                                                                                      |
 
 `interaction_data` entries are in set-bit order; entry `i` is operation entry
 `operation_base_index + i`.
+
+`input_action_id` and `input_action_trigger` are read only for
+`interaction_type` `ServerInputAction` (28); other chains send null and 0.
 
 ## ForkedChainId
 
@@ -65,15 +71,16 @@ Fixed header of 60 bytes, then the variable block. The seven offset slots
 |      1 | `entity_id`      | `i32`       |                                                                          |
 |      5 | `proxy_id`       | `UUID`      |                                                                          |
 |     21 | `hit_location`   | 3 × `f32`   | Optional                                                                 |
-|     33 | `block_position` | 3 × `i32`   | Optional                                                                 |
-|     45 | `target_slot`    | `i32`       |                                                                          |
-|     49 | `hit_normal`     | 3 × `f32`   | Optional                                                                 |
-|     61 | `hit_detail`     | `VarString` | Optional; inline, no offset slot                                         |
+|     33 | `chunk_grid_network_id` | `i32` | Grid of `block_position`; 0 = the world's own grid                     |
+|     37 | `block_position` | 3 × `i32`   | Optional                                                                 |
+|     49 | `target_slot`    | `i32`       |                                                                          |
+|     53 | `hit_normal`     | 3 × `f32`   | Optional                                                                 |
+|     65 | `hit_detail`     | `VarString` | Optional; inline, no offset slot                                         |
 
 ## InteractionSyncData
 
-Fixed data bytes 0–156, two offset slots at 157–164, variable block at 165
-(offsets relative to 165, `-1` = absent).
+Fixed data bytes 0–160, two offset slots at 161–168, variable block at 169
+(offsets relative to 169, `-1` = absent).
 
 | Offset | Field Name                 | Field Type | Notes                                                         |
 |-------:|----------------------------|------------|---------------------------------------------------------------|
@@ -86,24 +93,25 @@ Fixed data bytes 0–156, two offset slots at 157–164, variable block at 165
 |     15 | `total_forks`              | `i32`      |                                                               |
 |     19 | `entity_id`                | `i32`      |                                                               |
 |     23 | `entered_root_interaction` | `i32`      |                                                               |
-|     27 | `block_position`           | 3 × `i32`  | Optional                                                      |
-|     39 | `block_face`               | `u8`       | See [Block faces](08-glossary.md#block-faces)                 |
-|     40 | `block_rotation`           | 3 × `u8`   | Optional; see [Rotations](08-glossary.md#rotations)           |
-|     43 | `placed_block_id`          | `i32`      |                                                               |
-|     47 | `charge_value`             | `f32`      |                                                               |
-|     51 | `chaining_index`           | `i32`      |                                                               |
-|     55 | `flag_index`               | `i32`      |                                                               |
-|     59 | `attacker_pos`             | 3 × `f64`  | Optional                                                      |
-|     83 | `attacker_rot`             | 3 × `f32`  | Optional                                                      |
-|     95 | `raycast_hit`              | 3 × `f64`  | Optional                                                      |
-|    119 | `raycast_distance`         | `f32`      |                                                               |
-|    123 | `raycast_normal`           | 3 × `f32`  | Optional                                                      |
-|    135 | `movement_direction`       | `u8`       | See [Movement directions](08-glossary.md#movement-directions) |
-|    136 | `apply_force_state`        | `u8`       | See [Apply-force states](08-glossary.md#apply-force-states)   |
-|    137 | `next_label`               | `i32`      |                                                               |
-|    141 | `generated_uuid`           | `UUID`     | Optional                                                      |
-|    157 | `fork_counts` offset       | `i32`      |                                                               |
-|    161 | `hit_entities` offset      | `i32`      |                                                               |
+|     27 | `chunk_grid_network_id`    | `i32`      | Grid of `block_position`; 0 = the world's own grid            |
+|     31 | `block_position`           | 3 × `i32`  | Optional                                                      |
+|     43 | `block_face`               | `u8`       | See [Block faces](08-glossary.md#block-faces)                 |
+|     44 | `block_rotation`           | 3 × `u8`   | Optional; see [Rotations](08-glossary.md#rotations)           |
+|     47 | `placed_block_id`          | `i32`      |                                                               |
+|     51 | `charge_value`             | `f32`      |                                                               |
+|     55 | `chaining_index`           | `i32`      |                                                               |
+|     59 | `flag_index`               | `i32`      |                                                               |
+|     63 | `attacker_pos`             | 3 × `f64`  | Optional                                                      |
+|     87 | `attacker_rot`             | 3 × `f32`  | Optional                                                      |
+|     99 | `raycast_hit`              | 3 × `f64`  | Optional                                                      |
+|    123 | `raycast_distance`         | `f32`      |                                                               |
+|    127 | `raycast_normal`           | 3 × `f32`  | Optional                                                      |
+|    139 | `movement_direction`       | `u8`       | See [Movement directions](08-glossary.md#movement-directions) |
+|    140 | `apply_force_state`        | `u8`       | See [Apply-force states](08-glossary.md#apply-force-states)   |
+|    141 | `next_label`               | `i32`      |                                                               |
+|    145 | `generated_uuid`           | `UUID`     | Optional                                                      |
+|    161 | `fork_counts` offset       | `i32`      |                                                               |
+|    165 | `hit_entities` offset      | `i32`      |                                                               |
 
 Null bits (byte 0): bit0 `block_position`, bit1 `block_rotation`,
 bit2 `attacker_pos`, bit3 `attacker_rot`, bit4 `raycast_hit`,
@@ -152,6 +160,7 @@ Fixed size 53 bytes.
 |    11 | Collision        |    25 | GameModeSwap    |
 |    12 | EntityStatEffect |    26 | OnBreak         |
 |    13 | SwapTo           |    27 | OnBreakImpact   |
+|       |                  |    28 | ServerInputAction |
 
 ## CancelInteractionChain (291)
 
@@ -193,6 +202,7 @@ Server responses on failure:
 |---|---|
 | Slot / item mismatch | [[CancelInteractionChain]] + [[SetActiveSlot]] correction |
 | Bad chain id, client fork, missing data, no root for type, blocked by world config | Immediate [[CancelInteractionChain]] |
+| `data.block_position` set and `data.chunk_grid_network_id` unknown or not tracked by the player | Immediate [[CancelInteractionChain]] |
 | Root id unknown to the server's asset set | Nothing; cancelled at the timeout |
 
 The client's `root_interaction` values are checked against the server-resolved
@@ -257,7 +267,7 @@ default 1.75 blocks) after a pickup delay (default 0.5 s).
 ## Interaction assets
 
 Sent once at join, zstd-compressed. Both packets: `u8` null bits (bit0 = map
-present), `u8 UpdateType`, `i32 maxId`, then at offset 6 a `VarInt` count and
+present), `u8 UpdateType`, then at offset 2 a `VarInt` count and
 `count × {i32 id, value}` (hash order, not sorted).
 
 **`UpdateRootInteractions` (67)** — value is a `RootInteraction`:
@@ -318,15 +328,15 @@ interaction type → root id. Root naming:
 
 **UpdateItems (54) layout (observed).** Body: null bits u8, UpdateType u8 at `+1`
 (0 = Init, full list; later packets are partial updates), then a map item id → `ItemBase`.
-An `ItemBase` is 294 bytes of fixed fields and i32 offset slots, followed by its variable
+An `ItemBase` is 298 bytes of fixed fields and i32 offset slots, followed by its variable
 block, which starts with the item id string (offset 0). Slots counted back from the
 variable block start (−1 = absent):
 
 | Slot | Field | Encoding |
 |---|---|---|
-| −11 | `interactions` | VarInt n, n × (InteractionType u8, root id i32); type 0 = Primary |
-| −8 | `interactionVars` | VarInt n, n × (string name, root id i32) |
-| −23 | `tool` (`ItemTool`) | null bits u8, f32, specs offset i32 `+5`, i32 `+9`, variable block `+13` |
+| −12 | `interactions` | VarInt n, n × (InteractionType u8, root id i32); type 0 = Primary |
+| −9 | `interactionVars` | VarInt n, n × (string name, root id i32) |
+| −24 | `tool` (`ItemTool`) | null bits u8, f32, specs offset i32 `+5`, i32 `+9`, variable block `+13` |
 
 Tool specs: VarInt n, n × (null bits u8, power f32, quality i32, gather type string if
 bit 1). Specs marked incorrect in the assets arrive with power 0.001. Block gather types
@@ -495,8 +505,13 @@ Component = `VarInt typeId` + body, **no length prefix** (needs a size table).
 Fixed sizes: `Block` (6) 8, `Transform` (9) 49 (`ModelTransform`: null bits
 1 position / 2 body / 4 look; position 3 × `f64` @1, body orientation
 yaw/pitch/roll 3 × `f32` @25, look orientation 3 × `f32` @37; absent parts
-zero-filled), `MovementStates` (10) 4, `Prediction` (20) 16, `Mounted`
-(22) 47; several flag components are 0 bytes. `Item` (5), on dropped-item
+zero-filled), `MovementStates` (10) 5, `Prediction` (20) 16; several flag
+components are 0 bytes. `Mounted` (22): 46 fixed bytes (null bits: 1 block,
+2 anchor node; `i32` mounted-to entity @1, attachment offset 3 × `f32` @5,
+`MovementControllerType` `u8` @17, `BlockMount` 28 B @18), then the anchor
+node `VarString` when null bit 2 is set. `CarriedBlock` (26): null bits `u8`
+(bit0 item id), then the item id `VarString`. `Nameplate` (0): null bits `u8`
+(bit0 color), color 3 B @1, `text` `VarString` @4. `Item` (5), on dropped-item
 entities: `f32` entity scale + `ItemWithAllMetadata` (34 fixed bytes, then the
 item id string and, with null bit 1, the metadata string; see
 [ItemWithAllMetadata](07-inventory-slots.md#itemwithallmetadata)). `NewSpawn` (23) is empty; the

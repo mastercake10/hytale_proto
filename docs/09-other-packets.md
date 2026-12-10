@@ -10,6 +10,7 @@ Packets not covered on another page.
 105 | ClientReady | server | Client chunk/gameplay readiness flags
 111 | MouseInteraction | server | Mouse button and targeted block/entity
 2 | ServerDisconnect | client | Disconnect with type and optional reason
+146 | UpdateTime | client | Current in-game time
 ```
 
 Fixed layouts (no variable block unless noted):
@@ -21,6 +22,7 @@ Fixed layouts (no variable block unless noted):
 | NetworkTick (8 B) | `tickDurationMicros` i32 @0, `serverTick` i32 @4 |
 | SetClientId (4 B) | `clientId` i32 @0 |
 | ClientReady (1 B) | bool bits: bit0 `readyForChunks`, bit1 `readyForGameplay` |
+| UpdateTime (12 B) | `gameTime` InstantData @0 (`seconds` i64, `nanos` i32), always present |
 | ServerDisconnect | null bits u8 @0 (bit0 `reason`), `type` u8 @1 (`0` Disconnect, `1` Crash); variable block @2: [FormattedMessage](06-interface-pages.md#formattedmessage) `reason` |
 
 MouseInteraction layout: `?` (fixed block 44 B, variable block at 52).
@@ -75,7 +77,8 @@ client-ready is sent a teleport to its current position.
 
 ## Entity stats (Health, Oxygen, ...)
 
-`UpdateEntityStatTypes` (72), zstd: stat types keyed by `i32`. Each
+`UpdateEntityStatTypes` (72), zstd: null bits `u8` @0 (bit0 `types`),
+`UpdateType` `u8` @1, then `VarInt` count + entries keyed by `i32`. Each
 `EntityStatType`: `u8` null bits, `value f32` @1, `min f32` @5, `max f32` @9,
 reset behaviour `u8` @13, `bool` @14, three `i32` offsets @15/@19/@23,
 variable block at 27 (the stat id string first). Player `Health` default:
@@ -85,23 +88,27 @@ assigned per server start.
 Values arrive in `EntityUpdates` (161) as component `EntityStats` (8):
 `VarInt` count, then per stat `i32` key + `VarInt` count + `EntityStatUpdate`s.
 
-`EntityStatUpdate` (21 fixed bytes + variable block):
+`EntityStatUpdate` is polymorphic: a `VarInt` type id, then the subtype body.
+Every body starts with `predictable bool` @0.
 
-| Offset | Field |
-|-------:|-------|
-| 0 | `u8` null bits: 1 modifier, 2 modifiers, 4 modifierKey |
-| 1 | `op u8`: Init 0, Remove 1, PutModifier 2, RemoveModifier 3, Add 4, Set 5, Minimize 6, Maximize 7, Reset 8, Min 9, Max 10 |
-| 2 | `predictable bool` |
-| 3 | `value f32` |
-| 7 | `Modifier` (6 bytes: target `u8`, calculation type `u8`, amount `f32`) |
-| 13 | `i32` modifiers offset |
-| 17 | `i32` modifierKey offset |
-| 21 | variable block: modifiers map (`VarInt` count, per entry `VarInt`-length key + 6-byte `Modifier`), then the modifierKey string |
+| Type id | Subtype | Body after `predictable` |
+|--------:|---------|--------------------------|
+| 0 | Init | `value f32` @1; modifiers map @5 (`VarInt` count, per entry `VarString` key + 6-byte `Modifier`) |
+| 1 | PutModifier | `Modifier` @1; `VarString` key @7 |
+| 2 | RemoveModifier | `VarString` key @1 |
+| 3 | Add | `amount f32` @1 |
+| 4 | Set | `value f32` @1 |
+| 5 | Minimize | none |
+| 6 | Maximize | none |
+| 7 | Reset | none |
+| 8 | Min | `value f32` @1 (new minimum) |
+| 9 | Max | `value f32` @1 (new maximum) |
 
+`Modifier` is 6 bytes: target `u8`, calculation type `u8`, amount `f32`.
 One stat can carry several updates in one packet; they apply in order.
 
 **Initial values.** When an entity becomes visible to a viewer, the server
-sends one `Init` (op 0) per stat. A player's own view of itself gets every stat
+sends one `Init` per stat. A player's own view of itself gets every stat
 type; other viewers get only the stat types marked shared (for players, 7 of
 13). The player's own Init is part of its spawn record in `EntityUpdates`. That
 record also carries inventory and equipment, so the `EntityStats` component can
@@ -179,17 +186,19 @@ Draws a transient debug shape in world space. No acknowledgement.
 bound: client
 summary: Draw a debug shape (sphere, cube, cylinder, etc.)
 columns: Offset | Field Name | Field Type | Null bit | Notes
-0  | Null bits           | `u8`        |        | bit0 `matrix`, bit1 `frustum_projection`
+0  | Null bits           | `u8`        |        | bit0 `matrix`, bit1 `frustum_projection`, bit2 `text`
 1  | `shape`             | `u8`        |        | `DebugShape`
 2  | `color`             | `Vector3f`  |        | 3 × `f32`
 14 | `time`              | `f32`       |        | Lifetime in seconds
 18 | `flags`             | `u8`        |        | `DebugFlags` bitmask
 19 | `opacity`           | `f32`       |        |
-23 | `matrix` offset     | `i32`       |        | Relative to variable block at byte 31; `-1` absent
-27 | `frustum_projection` offset | `i32` |       | Relative to variable block at byte 31; `-1` absent
+23 | `matrix` offset     | `i32`       |        | Relative to variable block at byte 35; `-1` absent
+27 | `frustum_projection` offset | `i32` |       | Relative to variable block at byte 35; `-1` absent
+31 | `text` offset       | `i32`       |        | Relative to variable block at byte 35; `-1` absent
 ```
 
-Each array: VarInt count + that many `f32`.
+Each array: VarInt count + that many `f32`. `text` is a `VarString` (max 4096),
+drawn by the `Text` shape.
 
 - `matrix`: 16 floats, row-major (`m00 m01 m02 m03 m10 ... m33`); translation
   is in `m30 m31 m32`.
@@ -197,7 +206,7 @@ Each array: VarInt count + that many `f32`.
   Donut.
 
 `DebugShape`: `0` Sphere, `1` Cylinder, `2` Cone, `3` Cube, `4` Frustum,
-`5` Sector, `6` Disc, `7` Donut.
+`5` Sector, `6` Disc, `7` Donut, `8` Text.
 
 `DebugFlags` (OR-combined; other bits undefined):
 
@@ -234,17 +243,18 @@ columns: Offset | Field Name | Field Type | Notes
 0 | `players` | ServerPlayerListPlayer[] | `VarInt` count + entries
 ```
 
-`ServerPlayerListPlayer`, fixed block 42 bytes, variable block at 42:
+`ServerPlayerListPlayer`, fixed block 45 bytes, variable block at 45:
 
 | Offset | Field Name | Field Type | Null bit | Notes |
 |-------:|------------|------------|----------|-------|
-| 0  | Null bits         | `u8`     |      | bit0 `worldUuid`, bit1 `livesRemaining`, bit2 `username` |
+| 0  | Null bits         | `u8`     |      | bit0 `worldUuid`, bit1 `livesRemaining`, bit2 `nameColor`, bit3 `username` |
 | 1  | `uuid`            | UUID     |      | Player UUID |
 | 17 | `worldUuid`       | UUID     | bit0 | Zero-filled when absent |
 | 33 | `ping`            | `i32`    |      | |
 | 37 | `spectating`      | `bool`   |      | |
 | 38 | `livesRemaining`  | `i32`    | bit1 | Zero-filled when absent |
-| 42 | `username`        | `VarString` | bit2 | Only variable field, starts at 42 |
+| 42 | `nameColor`       | Color    | bit2 | 3 bytes RGB; zero-filled when absent |
+| 45 | `username`        | `VarString` | bit3 | Only variable field, starts at 45 |
 
 ### RemoveFromServerPlayerList (225)
 
@@ -277,7 +287,8 @@ columns: Offset | Field Name | Field Type | Notes
 
 Entity records in `EntityUpdates` (161) carry only the network id; no
 component holds the player's UUID. The `Nameplate` component (type 0) holds the
-displayed name as `text`; its wire body is a single `VarString` (no null bits).
+displayed name as `text`; wire body: null bits `u8` (bit0 `color`), `color`
+(3 bytes RGB, zero-filled when absent) @1, then `text` `VarString` @4.
 It is sent with the spawn record, i.e. when the entity comes into view, not with
 later movement updates (observed: the player's own record carries its username).
 UUID and username appear together only in

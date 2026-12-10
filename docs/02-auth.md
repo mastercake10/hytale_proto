@@ -58,7 +58,8 @@ columns: Offset | Field Name | Field Type | Notes
 
 Server checks, in order:
 
-1. `protocol_crc` must equal the server's protocol CRC. Otherwise the
+1. `protocol_crc` must equal the server's protocol CRC (`ProtocolSettings`:
+   CRC 2063586476, build 299, protocol version 3). Otherwise the
    connection is closed with application error `ClientOutdated` (5) if
    `protocol_build_number` is lower than the server's build, else
    `ServerOutdated` (6).
