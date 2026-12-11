@@ -13,9 +13,13 @@ import shutil
 import sys
 from pathlib import Path
 
+import schema_pages
+
 ROOT = Path(__file__).resolve().parent
 SRC, OUT = ROOT / "docs", ROOT / "site"
 BOUND = {"client": "Client", "server": "Server", "both": "Both", "?": "?"}
+DIRECTION = {"client": "to client", "server": "to server", "both": "both", "?": "?"}
+REF = None  # schema_pages.Ref of the newest protocol snapshot, set by main()
 
 # Sidebar: group -> (page name, short label). Names are the file names without
 # the numeric prefix; "packets" is the generated packet index.
@@ -65,8 +69,9 @@ def split_cells(line):
 
 
 class Page:
-    def __init__(self, src):
+    def __init__(self, src, text=None):
         self.src = src
+        self.text = text            # generated pages: Markdown in memory
         self.name = re.sub(r"^\d+-", "", src.stem)
         self.out = self.name + ".html"
         self.title = self.name
@@ -80,7 +85,7 @@ class Page:
     # ---- block parsing -------------------------------------------------
 
     def parse(self):
-        lines = self.src.read_text(encoding="utf-8").splitlines()
+        lines = (self.text if self.text is not None else self.src.read_text(encoding="utf-8")).splitlines()
         i, current = 0, None  # current = packet opened by the last heading
         is_item = lambda s: re.match(r"^\s*([-*]|\d+\.)\s+\S", s)
         is_sep = lambda s: re.match(r"^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$", s)
@@ -283,7 +288,12 @@ class Page:
         rows[0] = f'<td{span}>{pk["id"]}</td><td{span}>{BOUND[pk["bound"]]}</td>' + rows[0]
         cap = "<caption>Known fields (incomplete, order not confirmed)</caption>\n" if pk["partial"] else ""
         head = "<tr><th>Packet ID</th><th>Bound To</th>" + "".join(f"<th{cls[j]}>{f(c)}</th>" for j, c in enumerate(cols)) + "</tr>"
-        return f'<table class="packet">\n{cap}{head}\n' + "\n".join(f"<tr>{r}</tr>" for r in rows) + "\n</table>"
+        table = f'<table class="packet">\n{cap}{head}\n' + "\n".join(f"<tr>{r}</tr>" for r in rows) + "\n</table>"
+        gen = REF and next((n for n, c in REF.packets.items() if c.get("packet_id") == pk["id"]), None)
+        if gen:
+            table += (f'\n<p class="layout">Full layout: <a href="{REF.page_of[gen]}.html#'
+                      f'{schema_pages.anchor(gen)}">{gen}</a> (generated)</p>')
+        return table
 
     def body(self):
         f, out = self.inline, []
@@ -315,18 +325,36 @@ class Page:
         return "\n".join(out)
 
 
-def index_body(page):
-    rows = ['<tr><th class="right">ID</th><th>Name</th><th>Bound To</th><th>Summary</th></tr>']
-    for p in sorted(packets.values(), key=lambda p: p["id"]):
-        rows.append(
-            f'<tr><td class="right">{p["id"]}</td>'
-            f'<td><a href="{p["page"].out}#{p["anchor"]}">{p["name"]}</a></td>'
-            f'<td>{BOUND[p["bound"]]}</td><td>{page.inline(p["summary"])}</td></tr>'
-        )
+def index_body(page, ref):
+    """Every packet of the protocol: the written section where there is one, and the generated layout."""
+    rows = ['<tr><th class="right">ID</th><th>Name</th><th>Direction</th><th>Area</th><th>Summary</th>'
+            '<th>Layout</th></tr>']
+    gen = {c["packet_id"]: (n, c) for n, c in (ref.packets.items() if ref else [])}
+    written = {p["id"]: p for p in packets.values()}
+    for pid in sorted(set(gen) | set(written)):
+        p, (gname, c) = written.get(pid), gen.get(pid, (None, None))
+        layout = f'<a href="{ref.page_of[gname]}.html#{schema_pages.anchor(gname)}">layout</a>' if gname else ""
+        area = schema_pages.area_name(c["area"]) if c else ""
+        if p:
+            name = f'<a href="{p["page"].out}#{p["anchor"]}">{p["name"]}</a>'
+            bound, summary = DIRECTION[p["bound"]], page.inline(p["summary"])
+        else:
+            name = f'<a href="{ref.page_of[gname]}.html#{schema_pages.anchor(gname)}">{gname}</a>'
+            bound, summary = schema_pages.direction(c.get("to_server"), c.get("to_client")), "—"
+        rows.append(f'<tr><td class="right">{pid}</td><td>{name}</td><td>{bound}</td><td>{area}</td>'
+                    f'<td>{summary}</td><td>{layout}</td></tr>')
+    kinds = {"struct": "structure", "abstract": "polymorphic", "enum": "enum"}
+    types = ['<tr><th>Name</th><th>Kind</th></tr>'] + [
+        f'<tr><td><a href="{ref.page_of[n]}.html#{schema_pages.anchor(n)}">{n}</a></td><td>{kinds[k]}</td></tr>'
+        for n, k in (ref.type_names() if ref else [])]
     return (
         '<h1 id="packet-index">Packet index</h1>\n'
-        f"<p>Generated from the packet definitions on the other pages. {len(packets)} packets.</p>\n"
-        "<table>\n" + "\n".join(rows) + "\n</table>"
+        f"<p>Every packet of the protocol ({len(rows) - 1}). Names link to the written documentation "
+        f"where there is one ({len(packets)} packets), else to the generated layout. "
+        f'All structures and enums are listed <a href="#types">below</a>.</p>\n'
+        "<table>\n" + "\n".join(rows) + "\n</table>\n"
+        + (f'<h2 id="types">Types</h2>\n<p>Structures, polymorphic types and enums ({len(types) - 1}).</p>\n'
+           "<table>\n" + "\n".join(types) + "\n</table>" if ref else "")
     )
 
 
@@ -384,12 +412,38 @@ def main():
         p.navtitle = p.title
     site = pages[0].title
 
+    global REF
+    schema = schema_pages.latest()
+    ref = REF = schema_pages.Ref(schema) if schema else None
+    generated = []
+    if ref:
+        note = f"protocol build {schema['protocol'].get('protocol_build_number')}"
+        for name, (title, text) in ref.pages(note).items():
+            g = Page(SRC / f"{name}.md", text)
+            g.name, g.out = name, name + ".html"
+            by_src[g.src.name] = g
+            generated.append(g)
+        for g in generated:
+            g.parse()
+            g.navtitle = g.title
+            if g.name not in ("ref-types", "ref-enums"):
+                g.sections = []     # an area page lists its packets at the top, not in the sidebar
+        pages += generated
+
     index = Page(SRC / "packets.md")
     index.title = "Packet index"
     by_src["packets.md"] = index  # lets pages link to the generated index
     by_name = {p.name: p for p in pages + [index]}
     nav, listed = [], set()
-    for group, items in NAV:
+    label = lambda g: g.title.replace(" packets", "")
+    tools = {f"ref-{a}" for a in schema_pages.TOOLS}
+    order = ["ref-types", "ref-enums"]
+    main_ref = sorted((g for g in generated if g.name not in tools), key=lambda g: (g.name not in order,
+                      order.index(g.name) if g.name in order else 0, g.title))
+    groups = NAV + ([("Generated layouts", [(g.name, label(g)) for g in main_ref]),
+                     ("Tools & editor", [(g.name, label(g)) for g in sorted(generated, key=lambda g: g.title)
+                                         if g.name in tools])] if generated else [])
+    for group, items in groups:
         members = []
         for name, label in items:
             p = by_name.get(name)
@@ -404,7 +458,7 @@ def main():
         if name not in listed:
             errors.append(f"{name}: missing from NAV in build.py")
 
-    rendered = [(p, p.body()) for p in pages] + [(index, index_body(index))]
+    rendered = [(p, p.body()) for p in pages] + [(index, index_body(index, ref))]
     note = SRC / "_footer.md"
     footer = pages[0].inline(" ".join(note.read_text(encoding="utf-8").split())) if note.exists() else ""
     for p in pages:
