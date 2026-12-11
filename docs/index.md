@@ -4,6 +4,9 @@ Reference for the Hytale network protocol: packet layouts and the server
 behaviour tied to them, for implementing a client, server or other
 protocol-speaking software. Undocumented parts are marked `?`.
 
+Documents Hytale 0.8.0: protocol build 299, protocol CRC 2063586476
+(sent by the client in [Connect](02-auth.md)).
+
 ## Pages
 
 - [Packet framing and streams](01-framing.md)
